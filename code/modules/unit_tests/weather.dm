@@ -362,6 +362,13 @@
 		TEST_ASSERT_EQUAL(coats, 6 * multiplier, "Incorrect emergency coat supply.")
 		TEST_ASSERT_EQUAL(boots, coats, "Emergency boots and coats did not match.")
 
+/datum/unit_test/proc/weather_test_area(area_type)
+	var/area/room = GLOB.areas_by_type[area_type]
+	if(!room)
+		room = new area_type()
+		allocated += room
+	return room
+
 /datum/weather_test_path
 	var/list/original_links = list()
 
@@ -544,9 +551,7 @@
 	var/turf/open/floor/tunnel = get_step(first, NORTH)
 	var/turf/open/floor/second = get_step(tunnel, NORTH)
 	var/area/original = tunnel.loc
-	var/area/maintenance = GLOB.areas_by_type[/area/station/maintenance/port]
-	if(!maintenance)
-		maintenance = allocate(/area/station/maintenance/port)
+	var/area/maintenance = weather_test_area(/area/station/maintenance/port)
 	tunnel.change_area(original, maintenance)
 	var/obj/machinery/atmospherics/components/unary/vent_pump/left = allocate(/obj/machinery/atmospherics/components/unary/vent_pump/on, first)
 	var/obj/machinery/atmospherics/components/unary/vent_pump/right = allocate(/obj/machinery/atmospherics/components/unary/vent_pump/on, second)
@@ -622,7 +627,7 @@
 	var/turf/open/floor/threshold = get_step(hall, NORTH)
 	var/turf/open/floor/medical = get_step(threshold, NORTH)
 	var/area/original = hall.loc
-	var/area/corridor = GLOB.areas_by_type[/area/station/hallway/primary/aft] || allocate(/area/station/hallway/primary/aft)
+	var/area/corridor = weather_test_area(/area/station/hallway/primary/aft)
 	hall.change_area(original, corridor)
 	var/datum/weather/fog/creeping/fog = allocate(fog_type, list(bar.z))
 	allocate(/obj/machinery/atmospherics/components/unary/vent_pump/on, bar)
