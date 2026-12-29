@@ -17,8 +17,6 @@
 	var/list/network = list(CAMERA_NETWORK_STATION)
 	/// Weakref to the active camera
 	var/datum/weakref/camera_ref
-	/// The turf where the camera was last updated.
-	var/turf/last_camera_turf
 	var/list/concurrent_users = list()
 
 	// Stuff needed to render the map
@@ -43,7 +41,7 @@
 
 /datum/computer_file/program/secureye/on_ui_create(mob/user, datum/tgui/ui)
 	// Update the camera, showing static if necessary and updating data if the location has moved.
-	update_active_camera_screen()
+	cam_screen.update_camera_feed(camera_ref?.resolve())
 
 	var/user_ref = REF(user)
 	// Ghosts shouldn't count towards concurrent users, which produces
@@ -57,6 +55,7 @@
 	var/list/data = list()
 	data["activeCamera"] = null
 	var/obj/machinery/camera/active_camera = camera_ref?.resolve()
+	cam_screen.update_camera_feed(active_camera)
 	if(active_camera)
 		data["activeCamera"] = list(
 			name = active_camera.c_tag,
@@ -97,7 +96,7 @@
 			if(isnull(camera_ref))
 				return TRUE
 
-			update_active_camera_screen()
+			cam_screen.update_camera_feed(camera_ref?.resolve())
 
 			return TRUE
 
@@ -123,39 +122,6 @@
 	if(length(concurrent_users) == 0 && is_living)
 		camera_ref = null
 		playsound(computer, 'sound/machines/terminal/terminal_off.ogg', 25, FALSE)
-
-/datum/computer_file/program/secureye/proc/update_active_camera_screen()
-	var/obj/machinery/camera/active_camera = camera_ref?.resolve()
-	// Show static if can't use the camera
-	if(!active_camera?.can_use())
-		cam_screen.show_camera_static()
-		return
-
-	var/list/visible_turfs = list()
-
-	// Is this camera located in or attached to a living thing? If so, assume the camera's loc is the living thing.
-	var/cam_location = isliving(active_camera.loc) ? active_camera.loc : active_camera
-
-	// If we're not forcing an update for some reason and the cameras are in the same location,
-	// we don't need to update anything.
-	// Most security cameras will end here as they're not moving.
-	var/newturf = get_turf(cam_location)
-	if(last_camera_turf == newturf)
-		return
-
-	// Cameras that get here are moving, and are likely attached to some moving atom such as cyborgs.
-	last_camera_turf = get_turf(cam_location)
-
-	var/list/visible_things = active_camera.isXRay() ? range(active_camera.view_range, cam_location) : view(active_camera.view_range, cam_location)
-
-	for(var/turf/visible_turf in visible_things)
-		visible_turfs += visible_turf
-
-	var/list/bbox = get_bbox_of_atoms(visible_turfs)
-	var/size_x = bbox[3] - bbox[1] + 1
-	var/size_y = bbox[4] - bbox[2] + 1
-
-	cam_screen.show_camera(visible_turfs, size_x, size_y)
 
 // Returns the list of cameras accessible from this computer
 /datum/computer_file/program/secureye/proc/get_available_cameras()

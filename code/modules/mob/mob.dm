@@ -588,28 +588,38 @@
 /mob/proc/external_examinate(atom/examinify)
 	INVOKE_ASYNC(src, PROC_REF(run_external_examinate), examinify)
 
-/// Examine the atom provided when it is worn by someone else
-/mob/proc/run_external_examinate(atom/examinify)
+/mob/proc/prepare_examine(atom/examinify)
 	if(QDELETED(examinify))
-		return
+		return FALSE
 
 	if(isturf(examinify) && !(sight & SEE_TURFS) && !(examinify in view(client?.view || world.view, src)))
 		// shift-click catcher may issue examinate() calls for out-of-sight turfs
-		return
+		return FALSE
 
 	if(is_blind() && !blind_examine_check(examinify)) //blind people see things differently (through touch)
-		return
+		return FALSE
+
+	var/fog_description = client?.fog_description(examinify) // Check whether we can actually make out what we're examining.
+	if(fog_description)
+		to_chat(src, span_notice(fog_description))
+		return FALSE
 
 	face_atom(examinify)
 
 	// Show nearby mobs that we're examining something
 	if(isliving(src) && stat < UNCONSCIOUS && !istype(examinify, /atom/movable/screen) && examinify.loc != src && examinify.loc && !is_holding(examinify))
 		for(var/mob/viewer in viewers(4, src))
-			if(viewer == src || !viewer.client || viewer.is_blind())
+			if(viewer == src || !viewer.client || viewer.is_blind() || viewer.client.fog_description(src) || viewer.client.fog_description(examinify))
 				continue
 			if(!viewer.client.prefs?.read_player_preference(/datum/preference/toggle/examine_messages))
 				continue
 			to_chat(viewer, span_subtle("<b>\The [src]</b> looks at \the [examinify]."))
+	return TRUE
+
+/// Examine the atom provided when it is worn by someone else
+/mob/proc/run_external_examinate(atom/examinify)
+	if(!prepare_examine(examinify))
+		return
 
 	var/list/result = examinify.examine_base(src, TRUE)
 	var/atom_title = examinify.examine_title(src, thats = TRUE)
@@ -618,26 +628,8 @@
 	to_chat(src, examine_block(span_infoplain(rendered)))
 
 /mob/proc/run_examinate(atom/examinify)
-	if(QDELETED(examinify))
+	if(!prepare_examine(examinify))
 		return
-
-	if(isturf(examinify) && !(sight & SEE_TURFS) && !(examinify in view(client?.view || world.view, src)))
-		// shift-click catcher may issue examinate() calls for out-of-sight turfs
-		return
-
-	if(is_blind() && !blind_examine_check(examinify)) //blind people see things differently (through touch)
-		return
-
-	face_atom(examinify)
-
-	// Show nearby mobs that we're examining something
-	if(isliving(src) && stat < UNCONSCIOUS && !istype(examinify, /atom/movable/screen) && examinify.loc != src && examinify.loc && !is_holding(examinify))
-		for(var/mob/viewer in viewers(4, src))
-			if(viewer == src || !viewer.client || viewer.is_blind())
-				continue
-			if(!viewer.client.prefs?.read_player_preference(/datum/preference/toggle/examine_messages))
-				continue
-			to_chat(viewer, span_subtle("<b>\The [src]</b> looks at \the [examinify]."))
 
 	var/result_combined
 	if(client)
@@ -670,6 +662,11 @@
 	if (!inspecting_location)
 		if (!silent)
 			to_chat(src, span_warning("You can't see that!"))
+		return FALSE
+	var/fog_description = client?.fog_description(examinify)
+	if(fog_description)
+		if(!silent)
+			to_chat(src, span_notice(fog_description))
 		return FALSE
 	// Allow examine from up to 4 tiles away
 	if(!(src in viewers(4, inspecting_location)))

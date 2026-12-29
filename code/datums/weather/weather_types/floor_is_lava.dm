@@ -1,6 +1,7 @@
 //Causes fire damage to anyone not standing on a dense object.
 /datum/weather/floor_is_lava
 	name = "the floor is lava"
+	advisory_instruction = "Get off the floor. Stand on a table or crate."
 	desc = "The ground turns into surprisingly cool lava, lightly damaging anything on the floor."
 
 	telegraph_message = span_warning("You feel the ground beneath you getting hot. Waves of heat distort the air.")

@@ -263,7 +263,7 @@
 
 /datum/heretic_knowledge/ultimate/void_final/on_lose(mob/user, datum/antagonist/heretic/our_heretic)
 	on_death() // Losing is pretty much dying. I think
-	RegisterSignals(user, list(COMSIG_LIVING_LIFE, COMSIG_LIVING_DEATH))
+	UnregisterSignal(user, list(COMSIG_LIVING_LIFE, COMSIG_LIVING_DEATH))
 	SSsecurity_level.set_level(SEC_LEVEL_BLUE)
 
 /**
@@ -292,10 +292,18 @@
 
 	if(!storm)
 		storm = new /datum/weather/void_storm(list(source_turf.z))
+		storm.impacted_areas.Cut()
+		storm.impacted_areas += source_area
 		storm.telegraph()
+		return
 
-	storm.area_type = source_area.type
-	storm.update_areas(list(source_area))
+	if(!(source_turf.z in storm.impacted_z_levels))
+		storm.update_areas(list())
+		storm.impacted_z_levels[1] = source_turf.z
+	if(!(source_area in storm.impacted_areas))
+		storm.update_areas(list(source_area))
+		if(storm.stage == MAIN_STAGE)
+			storm.update_weather_audio(storm.main_loop)
 
 /**
  * Signal proc for [COMSIG_LIVING_DEATH].

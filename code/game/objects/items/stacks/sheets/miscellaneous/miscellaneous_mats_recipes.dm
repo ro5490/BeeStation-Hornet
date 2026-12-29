@@ -22,6 +22,7 @@ STACKSIZE_MACRO(/obj/item/stack/sheet/snow)
 /* Plastic */
 
 GLOBAL_LIST_INIT(plastic_recipes, list(
+	new /datum/stack_recipe("acid proof raincoat", /obj/item/clothing/suit/hooded/acidproof_raincoat, 2, time = 3 SECONDS, category = CAT_EQUIPMENT), \
 	new /datum/stack_recipe("plastic chair", /obj/structure/chair/fancy/plastic, crafting_flags = CRAFT_CHECK_DENSITY | CRAFT_ONE_PER_TURF | CRAFT_ON_SOLID_GROUND, time = 2 SECONDS, category = CAT_FURNITURE), \
 	new /datum/stack_recipe("plastic flaps", /obj/structure/plasticflaps, 5, crafting_flags = CRAFT_CHECK_DENSITY | CRAFT_ONE_PER_TURF | CRAFT_ON_SOLID_GROUND, time = 4 SECONDS, category = CAT_FURNITURE), \
 	new /datum/stack_recipe("water bottle", /obj/item/reagent_containers/cup/glass/waterbottle/empty, category = CAT_CONTAINERS), \

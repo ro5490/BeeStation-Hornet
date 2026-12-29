@@ -1,10 +1,28 @@
+GLOBAL_LIST_INIT(weather_radiation_shelters, typecacheof(list(
+	/area/station/maintenance,
+	/area/station/ai_monitored/turret_protected/ai_upload,
+	/area/station/ai_monitored/turret_protected/ai_upload_foyer,
+	/area/station/ai_monitored/turret_protected/ai,
+	/area/station/commons/storage/emergency/starboard,
+	/area/station/commons/storage/emergency/port,
+	/area/shuttle,
+	/area/station/security/prison/asteroid/shielded,
+	/area/station/security/prison/asteroid/service,
+	/area/misc/space/nearstation,
+	/area/station/solars,
+	/area/station/security/prison,
+	/area/station/holodeck/prison,
+	/area/station/holodeck/debug,
+)))
+
 //Radiation storms occur when the station passes through an irradiated area, and irradiate anyone not standing in protected areas (maintenance, emergency storage, etc.)
 /datum/weather/rad_storm
 	name = "radiation storm"
+	advisory_instruction = "Wear radiation protection or seek a shielded area."
 	desc = "A cloud of intense radiation passes through the area dealing rad damage to those who are unprotected."
 
 	telegraph_duration = 40 SECONDS
-	telegraph_message = null
+	telegraph_message = span_warning("Radiation levels are rising. Seek shelter in a shielded area.")
 
 	weather_message = span_userdanger("<i>You feel waves of heat wash over you! Find shelter!</i>")
 	weather_overlay = "rad_storm"
@@ -17,43 +35,41 @@
 	end_message = span_notice("The air seems to be cooling off again.")
 
 	area_type = /area
-	protected_areas = list(
-		/area/station/maintenance,
-		/area/station/ai_monitored/turret_protected/ai_upload,
-		/area/station/ai_monitored/turret_protected/ai_upload_foyer,
-		/area/station/ai_monitored/turret_protected/ai,
-		/area/station/commons/storage/emergency/starboard,
-		/area/station/commons/storage/emergency/port,
-		/area/shuttle,
-		/area/station/security/prison/asteroid/shielded,
-		/area/station/security/prison/asteroid/service,
-		/area/misc/space/nearstation,
-		/area/station/solars,
-		/area/station/security/prison,
-		/area/station/holodeck/prison,
-		/area/station/holodeck/debug,
-	)
+	protect_shelters = TRUE
 	target_trait = ZTRAIT_STATION
 
 	weather_flags = (WEATHER_MOBS | WEATHER_INDOORS)
 
 	var/list/playlist = list()
 
-/datum/weather/rad_storm/telegraph()
-	status_alarm(TRUE)
+/datum/controller/subsystem/weather/var/list/radiation_alerts = list()
 
-	var/list/eligible_areas = list()
-	for (var/z in impacted_z_levels)
-		eligible_areas += SSmapping.areas_in_z["[z]"]
-	for(var/i in 1 to eligible_areas.len)
-		var/area/place = eligible_areas[i]
-		if(istype(place, /area/station/maintenance))
-			playlist[place] = /datum/looping_sound/rad_alert_inside
-		else
-			playlist[place] = /datum/looping_sound/rad_alert_outside
-		CHECK_TICK
-
+/datum/controller/subsystem/weather/proc/start_radiation_alert(datum/source, list/levels, list/playlist)
+	for(var/level in levels)
+		for(var/area/place as anything in SSmapping.areas_in_z["[level]"])
+			playlist[place] = istype(place, /area/station/maintenance) ? /datum/looping_sound/rad_alert_inside : /datum/looping_sound/rad_alert_outside
+	radiation_alerts[source] = levels
 	GLOB.rad_storm_sounds += playlist
+
+/datum/controller/subsystem/weather/proc/finish_radiation_alert(datum/source, list/playlist)
+	radiation_alerts -= source
+	var/list/remaining = list()
+	for(var/datum/alert as anything in radiation_alerts)
+		remaining |= radiation_alerts[alert]
+	for(var/area/place as anything in playlist)
+		var/still_active = FALSE
+		for(var/level in remaining)
+			if(length(place.get_turfs_by_zlevel(level)))
+				still_active = TRUE
+				break
+		if(!still_active)
+			GLOB.rad_storm_sounds -= place
+	return remaining
+
+/datum/weather/rad_storm/begin_telegraph()
+	status_alarm(TRUE)
+	SSweather.start_radiation_alert(src, impacted_z_levels, playlist)
+	set_area_playlist(playlist)
 	return ..()
 
 /datum/weather/rad_storm/can_weather_act_mob(mob/living/mob_to_check)
@@ -72,13 +88,28 @@
 	SSradiation.irradiate(victim, intensity = rand(1, 5))
 
 /datum/weather/rad_storm/end()
-	GLOB.rad_storm_sounds -= playlist
-	if(..())
+	if(stage == END_STAGE)
 		return
-	priority_announce("The radiation threat has passed. Please return to your workplaces.", "Anomaly Alert", SSstation.announcer.get_rand_alert_sound())
-	status_alarm(FALSE)
+	var/started = !!SSweather.radiation_alerts[src]
+	var/list/remaining = SSweather.finish_radiation_alert(src, playlist)
+	. = ..()
+	if(!started)
+		return
+	if(!length(remaining & SSmapping.levels_by_trait(ZTRAIT_STATION)))
+		status_alarm(FALSE)
+	var/list/cleared = impacted_z_levels - remaining
+	if(!length(cleared))
+		return
+	priority_announce(
+		text = "The radiation threat has passed. Please return to your workplaces.",
+		title = "Anomaly Alert",
+		sound = SSstation.announcer.get_rand_alert_sound(),
+		players = SSweather.get_weather_recipients(cleared),
+	)
 
 /datum/weather/rad_storm/proc/status_alarm(active)	//Makes the status displays show the radiation warning for those who missed the announcement.
+	if(!length(impacted_z_levels & SSmapping.levels_by_trait(ZTRAIT_STATION)))
+		return
 	var/datum/radio_frequency/frequency = SSradio.return_frequency(FREQ_STATUS_DISPLAYS)
 	if(!frequency)
 		return

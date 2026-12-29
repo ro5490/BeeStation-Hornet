@@ -2,6 +2,21 @@
 GLOBAL_LIST_EMPTY(ash_storm_sounds)
 GLOBAL_LIST_EMPTY(rad_storm_sounds)
 
+#define WEATHER_COVERAGE_UNSHIELDED 2
+#define WEATHER_ADMIN_WINDUP (20 SECONDS)
+#define FOG_VIEW_FADE (2.5 SECONDS)
+#define CREEPING_FOG_STEP (2 SECONDS)
+#define FOG_CHUNK_SIZE 16
+#define WEATHER_MIN_INTERVAL (5 MINUTES)
+#define WEATHER_MAX_INTERVAL (10 MINUTES)
+#define WEATHER_MAX_RECOVERY (5 MINUTES)
+
+GLOBAL_LIST_INIT(weather_coverage_options, list(
+	"Outdoors only" = FALSE,
+	"Include indoors" = TRUE,
+	"Include indoors, exclude protected areas" = WEATHER_COVERAGE_UNSHIELDED,
+))
+
 #define STARTUP_STAGE 1
 #define MAIN_STAGE 2
 #define WIND_DOWN_STAGE 3

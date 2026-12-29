@@ -406,7 +406,7 @@
 //Applies brute and burn damage to the organ. Returns 1 if the damage-icon states changed at all.
 //Damage will not exceed max_damage using this proc
 //Cannot apply negative damage
-/obj/item/bodypart/proc/receive_damage(brute = 0, burn = 0, stamina = 0, blocked = 0, updating_health = TRUE, forced = FALSE, required_bodytype = null, sharpness = NONE, attack_direction = null, damage_source)
+/obj/item/bodypart/proc/receive_damage(brute = 0, burn = 0, stamina = 0, blocked = 0, updating_health = TRUE, forced = FALSE, required_bodytype = null, sharpness = NONE, attack_direction = null, damage_source, health_floor = null)
 	SHOULD_CALL_PARENT(TRUE)
 
 	var/hit_percent = forced ? 1 : (100-blocked)/100
@@ -434,6 +434,9 @@
 		burn *= 2
 
 	var/can_inflict = (max_damage * 2) - get_damage()
+	if(!isnull(health_floor) && owner && body_damage_coeff > 0)
+		var/remaining = max(0, owner.health - health_floor) / body_damage_coeff
+		can_inflict = min(can_inflict, FLOOR(remaining, DAMAGE_PRECISION))
 	if(can_inflict <= 0)
 		return FALSE
 	var/total_damage = brute + burn

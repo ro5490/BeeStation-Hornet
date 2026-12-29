@@ -908,82 +908,206 @@ Traitors and the like can also be revived with the previous role mostly intact.
 	for(var/obj/machinery/shuttle_manipulator/M as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/shuttle_manipulator))
 		M.ui_interact(usr)
 
+/client/proc/choose_weather_type(title, allow_creeping = FALSE)
+	var/list/options = list()
+	for(var/datum/weather/variant as anything in subtypesof(/datum/weather) - subtypesof(/datum/weather/fog) - /datum/weather/snow_storm/light)
+		options[capitalize(variant::name)] = variant
+	var/choice = tgui_input_list(src, "Choose a weather type.", title, sort_list(options))
+	if(!choice)
+		return
+	var/selected = options[choice]
+	if(selected == /datum/weather/snow_storm)
+		options = list("Light snow" = /datum/weather/snow_storm/light, "Full snowstorm" = /datum/weather/snow_storm)
+		choice = tgui_input_list(src, "Choose snowfall intensity.", title, options)
+	else if(selected == /datum/weather/fog)
+		options = list("Light" = /datum/weather/fog/light, "Medium" = /datum/weather/fog, "Heavy" = /datum/weather/fog/heavy)
+		for(var/datum/weather/fog/variant as anything in subtypesof(/datum/weather/fog))
+			if(!allow_creeping && ispath(variant, /datum/weather/fog/creeping))
+				continue
+			if(variant != /datum/weather/fog/light && variant != /datum/weather/fog/heavy)
+				options[capitalize(variant::name)] = variant
+		choice = tgui_input_list(src, "Choose fog intensity or variant.", title, options, "Medium")
+	return choice ? options[choice] : null
+
+/client/proc/choose_weather_levels(title, list/affected_levels, allow_all_station = FALSE)
+	var/list/options = list()
+	var/turf/location = get_turf(mob)
+	var/default_label
+	if(allow_all_station)
+		var/list/station_levels = SSmapping.levels_by_trait(ZTRAIT_STATION)
+		if(length(station_levels) > 1)
+			options["All station Z-levels ([jointext(station_levels, ", ")])"] = station_levels.Copy()
+	for(var/level in 1 to world.maxz)
+		if(affected_levels && !(level in affected_levels))
+			continue
+		var/label = "Z-level [level]"
+		if(is_station_level(level))
+			label += " (Station)"
+		else if(is_mining_level(level))
+			label += " (Lavaland)"
+		else if(is_centcom_level(level))
+			label += " (CentCom)"
+		if(level == location?.z)
+			default_label = label
+		options[label] = list(level)
+	var/message = "Choose a Z-level."
+	if(affected_levels)
+		message = "Stop admin weather, clear lingering snow and restore the map's default weather where? A shared event stops on all its levels."
+		if(length(affected_levels) > 1)
+			options["All affected Z-levels"] = affected_levels
+	var/choice = tgui_input_list(src, message, title, options, default_label)
+	return choice ? options[choice] : null
+
+/client/proc/choose_weather_coverage(title, weather_type)
+	if(ispath(weather_type, /datum/weather/fog/creeping))
+		return "Include indoors"
+	if(ispath(weather_type, /datum/weather/fog))
+		return tgui_input_list(src, "Where should the fog appear?", title, list("Outdoors only", "Include indoors"), "Outdoors only")
+	return tgui_input_list(src, "Protected areas use the same shelter list as radiation storms.", title, GLOB.weather_coverage_options, "Outdoors only")
+
+/client/proc/log_weather_action(action, details)
+	message_admins("[key_name_admin(src)] [details]")
+	log_admin("[key_name(src)] [details]")
+	SSblackbox.record_feedback("tally", "admin_verb", 1, action)
+
+/client/proc/change_default_weather()
+	set category = "Fun"
+	set name = "Change Default Weather"
+	set desc = "Change the recurring weather on one Z-level for this round."
+
+	if(!check_rights_for(src, R_FUN))
+		return
+	var/level = choose_weather_levels("Change Default Weather")?[1]
+	if(!level)
+		return
+	var/action = tgui_input_list(
+		src,
+		"Occasional weather leaves 5-10 minute gaps. Continuous weather lasts until reset or round end. Changes replace automatic weather on Z-level [level] once manual weather clears.",
+		"Change Default Weather",
+		list("Occasional/Normal", "Continuous Weather", "Reset to Default"),
+		"Occasional/Normal",
+	)
+	var/datum/weather/weather_type
+	var/indoors
+	var/details = "restored the map's default weather on Z-level [level]."
+	if(action == "Occasional/Normal" || action == "Continuous Weather")
+		weather_type = choose_weather_type("Change Default Weather")
+		if(!weather_type)
+			return
+		var/coverage = choose_weather_coverage("Change Default Weather", weather_type)
+		if(!coverage)
+			return
+		indoors = GLOB.weather_coverage_options[coverage]
+		details = "set [action] on Z-level [level] to [weather_type] ([coverage])."
+	else if(action != "Reset to Default")
+		return
+
+	if(!check_rights_for(src, R_FUN))
+		return
+	if(!SSweather.change_default_weather(level, weather_type, indoors, continuous = (action == "Continuous Weather")))
+		to_chat(src, span_warning("No eligible areas. The existing schedule is unchanged."))
+		return
+	log_weather_action("Change Default Weather", details)
+
+/client/proc/stop_current_admin_weather()
+	set category = "Fun"
+	set name = "Stop Current Admin Weather"
+	set desc = "Stop admin weather, remove lingering snow and restore map weather on selected Z-levels."
+
+	if(!check_rights_for(src, R_FUN))
+		return
+	var/list/levels = SSweather.admin_weather_levels()
+	if(!length(levels))
+		to_chat(src, span_notice("No admin weather or recurring overrides to clear."))
+		return
+	var/list/selected = choose_weather_levels("Stop Current Admin Weather", levels)
+	if(!selected || !check_rights_for(src, R_FUN))
+		return
+	if(!SSweather.stop_admin_weather(selected))
+		to_chat(src, span_notice("The selected admin weather has already cleared."))
+		return
+	var/details = "stopped admin weather and restored map defaults on Z-levels [jointext(selected, ", ")]."
+	log_weather_action("Stop Current Admin Weather", details)
+
 /client/proc/run_weather()
 	set category = "Fun"
 	set name = "Run Weather"
-	set desc = "Triggers a weather on the z-level you choose."
+	set desc = "Run weather on one Z-level or across the whole station."
 
-	if(!holder)
+	if(!check_rights_for(src, R_FUN))
 		return
 
-	var/datum/weather/weather_type = input("Choose a weather", "Weather")  as null|anything in sort_list(subtypesof(/datum/weather) - /datum/weather/snow_storm/light, GLOBAL_PROC_REF(cmp_typepaths_asc))
+	var/datum/weather/weather_type = choose_weather_type("Run Weather", allow_creeping = TRUE)
 	if(!weather_type)
 		return
-	if(weather_type == /datum/weather/snow_storm)
-		var/intensity = alert(src, "Choose snowfall intensity.", "Run Weather", "Light snow", "Full snowstorm", "Cancel")
-		if(intensity == "Light snow")
-			weather_type = /datum/weather/snow_storm/light
-		else if(intensity != "Full snowstorm")
+	var/list/levels = choose_weather_levels("Run Weather", allow_all_station = TRUE)
+	if(!length(levels))
+		return
+	var/z_level = levels[1]
+	var/target = length(levels) > 1 ? "station Z-levels [jointext(levels, ", ")]" : "Z-level [z_level]"
+	var/coverage = choose_weather_coverage("Run Weather", weather_type)
+	if(!coverage)
+		return
+	var/allow_indoors = GLOB.weather_coverage_options[coverage]
+
+	var/duration
+	if(!ispath(weather_type, /datum/weather/fog/creeping))
+		var/default_seconds = rand(weather_type::weather_duration_lower, weather_type::weather_duration_upper) / (1 SECONDS)
+		duration = tgui_input_number(
+			src,
+			"Active duration in seconds, excluding warning and wind-down.",
+			"Run Weather",
+			default_seconds,
+			max_value = 86400,
+			min_value = 0,
+			round_value = FALSE,
+		)
+		if(!IS_FINITE(duration) || duration < 0.1 || duration > 86400)
+			if(!isnull(duration))
+				to_chat(src, span_warning("Enter a duration between 0.1 and 86400 seconds."))
 			return
-
-	var/turf/T = get_turf(mob)
-	var/z_level = input("Z-Level to target?", "Z-Level", T?.z) as num|null
-	if(!IS_FINITE(z_level) || z_level != round(z_level) || z_level < 1 || z_level > world.maxz)
-		return
-
-	var/on_station = is_station_level(z_level)
-	var/coverage = alert(src, "Which areas should the weather affect?", "Run Weather", "Outdoors only", "Include indoors", "Cancel")
-	if(coverage != "Outdoors only" && coverage != "Include indoors")
-		return
-	var/allow_indoors = coverage == "Include indoors"
-
-	var/default_seconds = rand(weather_type::weather_duration_lower, weather_type::weather_duration_upper) / (1 SECONDS)
-	var/duration = input(src, "Active duration in seconds, excluding warning and wind-down.", "Run Weather", default_seconds) as num|null
-	if(!IS_FINITE(duration) || duration < 0.1 || duration > 86400)
-		if(!isnull(duration))
-			to_chat(src, span_warning("Enter a duration between 0.1 and 86400 seconds."))
-		return
+		duration = round(duration SECONDS)
 
 	var/broadcast_advisory = "No"
-	if(on_station)
-		broadcast_advisory = alert(src, "Broadcast a Station Weather Advisory?", "Run Weather", "Yes", "No", "Cancel")
-		if(broadcast_advisory == "Cancel")
+	var/advisory_title = weather_advisory_title(z_level, weather_type)
+	if(advisory_title)
+		broadcast_advisory = tgui_input_list(src, "Broadcast a [advisory_title] to players on [target]?", "Run Weather", list("Yes", "No"))
+		if(broadcast_advisory != "Yes" && broadcast_advisory != "No")
 			return
 
-	if(!holder)
+	if(!check_rights_for(src, R_FUN))
 		return
-	var/datum/weather/event = SSweather.run_weather(weather_type, z_level, round(duration SECONDS), on_station, allow_indoors, minimum_telegraph_duration = 20 SECONDS)
+	var/mode = tgui_input_list(src, "How should existing weather on [target] be handled? Only one fog can run per Z level.", "Run Weather", list("Stop current weather", "Multi-weather"), "Stop current weather")
+	if(!mode || !check_rights_for(src, R_FUN))
+		return
+	var/multi_weather = mode == "Multi-weather"
+	var/list/other_levels = list()
+	for(var/datum/weather/existing as anything in SSweather.replacement_events(weather_type, levels, multi_weather))
+		other_levels |= (existing.impacted_z_levels - levels)
+	if(length(other_levels))
+		var/warning = "Replacing shared weather will also stop it on Z-levels [jointext(other_levels, ", ")]. Continue?"
+		if(tgui_alert(src, warning, "Run Weather", list("Cancel", "Replace")) != "Replace" || !check_rights_for(src, R_FUN))
+			return
+	var/datum/weather/event = SSweather.run_admin_weather(
+		weather_type,
+		levels,
+		allow_indoors,
+		duration,
+		announce_weather = (broadcast_advisory == "Yes"),
+		multi_weather = multi_weather,
+	)
 	if(!event)
-		to_chat(src, span_warning("No eligible areas for this weather on Z-level [z_level]."))
+		to_chat(src, span_warning("No eligible areas for this weather on [target]."))
 		return
 
-	var/active_time = DisplayTimeText(event.weather_duration)
-	if(broadcast_advisory == "Yes")
-		var/forecast_duration = event.weather_duration < 1 SECONDS ? "less than a second" : replacetext(DisplayTimeText(event.weather_duration, 1), " and ", " ")
-		var/list/advisory_lines = list(
-			"Station sensors have detected a sudden change in local conditions.",
-			"Forecast: [html_encode(event.name)].",
-			"Expected duration: [html_encode(forecast_duration)].",
-			"Follow station safety instructions.",
-		)
-		if(istype(event, /datum/weather/snow_storm))
-			advisory_lines += "Engineering and Atmospherics teams, begin heating the station immediately."
-			advisory_lines += "Monitor room temperatures directly while cold alarms are suspended in affected areas."
-		var/advisory = jointext(advisory_lines, "<br>")
-		var/title = "Station Weather Advisory"
-		priority_announce(
-			text = advisory,
-			title = title,
-			sound = SSstation.announcer.get_rand_report_sound(),
-			has_important_message = TRUE,
-			encode_text = FALSE,
-		)
-		print_command_report(advisory, title, announce = FALSE)
+	var/list/skipped = levels - event.impacted_z_levels
+	if(length(skipped))
+		to_chat(src, span_warning("No suitable supply vent on Z-levels [jointext(skipped, ", ")]. Skipping those levels."))
+		target = "Z-levels [jointext(event.impacted_z_levels, ", ")]"
+	var/active_time = (event.weather_flags & WEATHER_ENDLESS) ? "until sealed or cancelled" : "for [DisplayTimeText(event.weather_duration)]"
 
-	var/details = "started [weather_type] on Z-level [z_level] for [active_time]. Coverage: [coverage]. Weather advisory: [broadcast_advisory]."
-	message_admins("[key_name_admin(src)] [details]")
-	log_admin("[key_name(src)] [details]")
-	SSblackbox.record_feedback("tally", "admin_verb", 1, "Run Weather")
+	var/details = "started [weather_type] on [target] [active_time]. Mode: [mode]. Coverage: [coverage]. Weather advisory: [broadcast_advisory]."
+	log_weather_action("Run Weather", details)
 
 /client/proc/mass_zombie_infection()
 	set category = "Fun"

@@ -438,10 +438,11 @@
 				if(prob(5))
 					bodypart.dismember(BRUTE)
 
-/mob/living/carbon/human/acid_act(acidpwr, acid_volume, bodyzone_hit) //todo: update this to utilize check_obscured_slots() //and make sure it's check_obscured_slots(TRUE) to stop aciding through visors etc
+/mob/living/carbon/human/acid_act(acidpwr, acid_volume, bodyzone_hit, stop_at_crit = FALSE) //todo: update this to utilize check_obscured_slots() //and make sure it's check_obscured_slots(TRUE) to stop aciding through visors etc
 	var/list/damaged = list()
 	var/list/inventory_items_to_kill = list()
 	var/acidity = acidpwr * min(acid_volume*0.005, 0.1)
+	var/health_floor = stop_at_crit ? crit_threshold - 1 : null // Acid rain should leave you in soft crit so you can still crawl away.
 	//HEAD//
 	if(!bodyzone_hit || bodyzone_hit == BODY_ZONE_HEAD) //only if we didn't specify a zone or if that zone is the head.
 		var/obj/item/clothing/head_clothes = null
@@ -560,8 +561,10 @@
 			set_hairstyle("Bald") //This calls update_body_parts()
 			ADD_TRAIT(src, TRAIT_DISFIGURED, TRAIT_GENERIC)
 
-		apply_damage(acidity * damage_mod, BRUTE, affecting)
-		apply_damage(acidity * damage_mod * 2, BURN, affecting)
+		if(!stop_at_crit || health > crit_threshold)
+			apply_damage(acidity * damage_mod, BRUTE, affecting, bodypart_health_floor = health_floor)
+		if(!stop_at_crit || health > crit_threshold)
+			apply_damage(acidity * damage_mod * 2, BURN, affecting, bodypart_health_floor = health_floor)
 
 	//MELTING INVENTORY ITEMS//
 	//these items are all outside of armour visually, so melt regardless.

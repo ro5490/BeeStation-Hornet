@@ -10,8 +10,6 @@
 
 	var/list/network = list(CAMERA_NETWORK_STATION)
 	var/obj/machinery/camera/active_camera
-	/// The turf where the camera was last updated.
-	var/turf/last_camera_turf
 	var/list/concurrent_users = list()
 
 	// Stuff needed to render the map
@@ -55,7 +53,7 @@
 	ui = SStgui.try_update_ui(user, src, ui)
 
 	// Update the camera, showing static if necessary and updating data if the location has moved.
-	update_active_camera_screen()
+	cam_screen.update_camera_feed(active_camera)
 
 	if(!ui)
 		var/user_ref = REF(user)
@@ -111,42 +109,9 @@
 		if(isnull(active_camera))
 			return TRUE
 
-		update_active_camera_screen()
+		cam_screen.update_camera_feed(active_camera)
 
 		return TRUE
-
-/obj/machinery/computer/security/proc/update_active_camera_screen()
-	// Show static if can't use the camera
-	if(!active_camera?.can_use())
-		cam_screen.show_camera_static()
-		return
-
-	var/list/visible_turfs = list()
-
-	// Is this camera located in or attached to a living thing? If so, assume the camera's loc is the living thing.
-	var/atom/cam_location = isliving(active_camera.loc) ? active_camera.loc : active_camera
-
-	// If we're not forcing an update for some reason and the cameras are in the same location,
-	// we don't need to update anything.
-	// Most security cameras will end here as they're not moving.
-	var/newturf = get_turf(cam_location)
-	if(last_camera_turf == newturf)
-		return
-
-	// Cameras that get here are moving, and are likely attached to some moving atom such as cyborgs.
-	last_camera_turf = get_turf(cam_location)
-
-	if(active_camera.isXRay(ignore_malf_upgrades = TRUE))
-		visible_turfs += RANGE_TURFS(active_camera.view_range, cam_location)
-	else
-		for(var/turf/T in view(active_camera.view_range, cam_location))
-			visible_turfs += T
-
-	var/list/bbox = get_bbox_of_atoms(visible_turfs)
-	var/size_x = bbox[3] - bbox[1] + 1
-	var/size_y = bbox[4] - bbox[2] + 1
-
-	cam_screen.show_camera(visible_turfs, size_x, size_y)
 
 /obj/machinery/computer/security/ui_close(mob/user, datum/tgui/tgui)
 	. = ..()
@@ -183,9 +148,16 @@ GLOBAL_LIST_EMPTY(active_camera_feeds)
 	/// All the plane masters that need to be applied.
 	var/atom/movable/screen/background/cam_background
 	var/list/interrupted_viewers
+	var/turf/fog_origin
+	var/datum/weakref/fog_camera
+	var/last_xray
+	var/next_view_check = 0
+	var/last_view_range
 
 /atom/movable/screen/map_view/camera/Destroy()
 	GLOB.active_camera_feeds -= src
+	fog_origin = null
+	refresh_camera_fog()
 	QDEL_NULL(cam_background)
 	return ..()
 
@@ -201,18 +173,57 @@ GLOBAL_LIST_EMPTY(active_camera_feeds)
 	if(WEAKREF(show_to) in interrupted_viewers)
 		show_to.screen -= src
 	GLOB.active_camera_feeds |= src
+	refresh_camera_fog()
 
 /atom/movable/screen/map_view/camera/remove_viewer(datum/weakref/client_ref)
 	. = ..()
 	if(!length(viewers_to_huds))
 		GLOB.active_camera_feeds -= src
 
-/atom/movable/screen/map_view/camera/proc/show_camera(list/visible_turfs, size_x, size_y)
+/atom/movable/screen/map_view/camera/proc/update_camera_feed(obj/machinery/camera/camera, ignore_malf_upgrades = TRUE)
+	if(!camera?.can_use())
+		show_camera_static()
+		return
+
+	var/atom/location = isliving(camera.loc) ? camera.loc : camera
+	var/turf/origin = get_turf(location)
+	if(!origin)
+		show_camera_static()
+		return
+	var/use_xray = camera.isXRay(ignore_malf_upgrades)
+	var/same_view = fog_origin == origin && fog_camera?.resolve() == camera && last_xray == use_xray && last_view_range == camera.view_range
+	if(same_view && (use_xray || world.time < next_view_check))
+		return
+
+	var/list/tiles = list()
+	if(use_xray)
+		tiles = RANGE_TURFS(camera.view_range, origin)
+	else
+		for(var/turf/tile in view(camera.view_range, location))
+			tiles += tile
+	last_view_range = camera.view_range
+	next_view_check = world.time + 2 SECONDS
+	if(same_view && length(tiles) == length(vis_contents) && !length(tiles - vis_contents))
+		return
+	var/list/bounds = get_bbox_of_atoms(tiles)
+	show_camera(tiles, bounds[3] - bounds[1] + 1, bounds[4] - bounds[2] + 1, origin, camera, use_xray)
+
+/atom/movable/screen/map_view/camera/proc/show_camera(list/visible_turfs, size_x, size_y, turf/origin, obj/machinery/camera/source_camera, use_xray = FALSE)
+	fog_camera = source_camera ? WEAKREF(source_camera) : null
+	last_xray = use_xray
+	fog_origin = origin
 	vis_contents = visible_turfs
+	refresh_camera_fog()
 	cam_background.icon_state = "clear"
 	cam_background.fill_rect(1, 1, size_x, size_y)
 
 /atom/movable/screen/map_view/camera/proc/show_camera_static()
+	if(!fog_origin && !length(vis_contents) && cam_background.icon_state == "scanline2")
+		return
+	fog_origin = null
+	fog_camera = null
+	last_xray = FALSE
+	refresh_camera_fog()
 	vis_contents.Cut()
 	cam_background.icon_state = "scanline2"
 	cam_background.fill_rect(1, 1, DEFAULT_MAP_SIZE, DEFAULT_MAP_SIZE)

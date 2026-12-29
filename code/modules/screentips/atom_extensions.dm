@@ -20,6 +20,8 @@
 	..()
 #endif
 	var/client/hoverer = usr.client
+	if(hoverer.fog_limits)
+		hoverer.update_fog_hover(src)
 	// Change reference
 	if (hoverer.hovered_atom)
 		hoverer.hovered_atom.hovered_user_count --
@@ -47,6 +49,9 @@
 	if (!client.show_screentips)
 		return
 	if (isnewplayer(user))
+		return
+	if(client.fog_hover_text) // Don't give away what's hidden in the fog by hovering over it.
+		user.hud_used.screentip.maptext = "<span class='maptext'>[CENTER(client.fog_hover_text)]</span>"
 		return
 
 	// Handle mouse prefs

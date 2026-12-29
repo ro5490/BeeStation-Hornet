@@ -14,7 +14,12 @@
 	announceWhen = 1
 
 /datum/round_event/radiation_storm/announce(fake)
-	priority_announce("High levels of radiation detected near the station. Maintenance is best shielded from radiation.", "Anomaly Alert", ANNOUNCER_RADIATION)
+	priority_announce(
+		text = "High levels of radiation detected near the station. Maintenance is best shielded from radiation.",
+		title = "Anomaly Alert",
+		sound = ANNOUNCER_RADIATION,
+		players = SSweather.get_weather_recipients(SSmapping.levels_by_trait(ZTRAIT_STATION)),
+	)
 
 	// Real alerts are handled by the weather system
 	if(!fake)
@@ -30,26 +35,17 @@
 		frequency.post_signal(virt, signal)
 
 	// Build sound playlist for each area
-	var/list/eligible_areas = list()
-	for(var/z in SSmapping.levels_by_trait(ZTRAIT_STATION))
-		eligible_areas += SSmapping.areas_in_z["[z]"]
-	for(var/i in 1 to length(eligible_areas))
-		var/area/place = eligible_areas[i]
-		if(istype(place, /area/station/maintenance))
-			playlist[place] = /datum/looping_sound/rad_alert_inside
-		else
-			playlist[place] = /datum/looping_sound/rad_alert_outside
-		CHECK_TICK
-
-	GLOB.rad_storm_sounds += playlist
+	SSweather.start_radiation_alert(src, SSmapping.levels_by_trait(ZTRAIT_STATION), playlist)
 	SEND_GLOBAL_SIGNAL(COMSIG_WEATHER_TELEGRAPH(/datum/weather/rad_storm))
 	addtimer(CALLBACK(src, PROC_REF(cleanup_fake_alert)), 40 SECONDS)
 	return ..()
 
 /// Cleans up sounds and status displays after a fake radiation alert
 /datum/round_event/radiation_storm/proc/cleanup_fake_alert()
-	GLOB.rad_storm_sounds -= playlist
+	var/list/remaining = SSweather.finish_radiation_alert(src, playlist)
 	SEND_GLOBAL_SIGNAL(COMSIG_WEATHER_END(/datum/weather/rad_storm))
+	if(length(remaining & SSmapping.levels_by_trait(ZTRAIT_STATION)))
+		return
 
 	var/datum/radio_frequency/frequency = SSradio.return_frequency(FREQ_STATUS_DISPLAYS)
 	if(frequency)

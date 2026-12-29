@@ -1,6 +1,7 @@
 //Ash storms happen frequently on lavaland. They heavily obscure vision, and cause high fire damage to anyone caught outside.
 /datum/weather/ash_storm
 	name = "ash storm"
+	advisory_instruction = "Wear heat protection to avoid severe burns."
 	desc = "An intense atmospheric storm lifts ash off of the planet's surface and billows it down across the area, dealing intense fire damage to the unprotected."
 
 	telegraph_message = span_boldwarning("An eerie moan rises on the wind. Sheets of burning ash blacken the horizon. Seek shelter.")
@@ -38,13 +39,13 @@
 
 /datum/weather/ash_storm/New(z_levels, station_areas_only = FALSE, allow_indoors = null)
 	. = ..()
-	for(var/area/affected_area as anything in get_areas(area_type))
-		if(!(affected_area.z in impacted_z_levels))
+	for(var/area/affected_area as anything in weather_regions())
+		if(!reaches_region(affected_area))
 			continue
 
 		sound_areas |= affected_area
 
-/datum/weather/ash_storm/telegraph()
+/datum/weather/ash_storm/begin_telegraph()
 	for(var/area/impacted_area as anything in sound_areas)
 		if(impacted_area.outdoors)
 			weak_sounds[impacted_area] = weak_outside_sound_loop
@@ -56,20 +57,32 @@
 	//We modify this list instead of setting it to weak/strong sounds in order to preserve things that hold a reference to it
 	//It's essentially a playlist for a bunch of components that choose what sound to loop based on the area a player is in
 	GLOB.ash_storm_sounds += weak_sounds
+	set_area_playlist(weak_sounds)
 	return ..()
 
 /datum/weather/ash_storm/start()
+	if(stage != STARTUP_STAGE)
+		return
 	GLOB.ash_storm_sounds -= weak_sounds
 	GLOB.ash_storm_sounds += strong_sounds
+	set_area_playlist(strong_sounds)
 	return ..()
 
 /datum/weather/ash_storm/wind_down()
+	if(stage != MAIN_STAGE)
+		return
 	GLOB.ash_storm_sounds -= strong_sounds
 	GLOB.ash_storm_sounds += weak_sounds
+	set_area_playlist(weak_sounds)
 	return ..()
 
 /datum/weather/ash_storm/end()
-	GLOB.ash_storm_sounds -= weak_sounds
+	if(stage == END_STAGE)
+		return
+	if(stage == MAIN_STAGE)
+		GLOB.ash_storm_sounds -= strong_sounds
+	else
+		GLOB.ash_storm_sounds -= weak_sounds
 	return ..()
 
 /datum/weather/ash_storm/recursive_weather_protection_check(atom/to_check)
@@ -86,6 +99,7 @@
 //Emberfalls are the result of an ash storm passing by close to the playable area of lavaland. They have a 10% chance to trigger in place of an ash storm.
 /datum/weather/ash_storm/emberfall
 	name = "emberfall"
+	advisory_instruction = "The falling embers are harmless."
 	desc = "A passing ash storm blankets the area in harmless embers."
 
 	weather_message = span_notice("Gentle embers waft down around you like grotesque snow. The storm seems to have passed you by...")

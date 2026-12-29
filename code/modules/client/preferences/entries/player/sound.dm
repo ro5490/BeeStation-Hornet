@@ -132,6 +132,7 @@
 	preference_type = PREFERENCE_PLAYER
 
 /datum/preference/numeric/volume/sound_weather_volume/apply_to_client(client/client, value)
-	SET_CHANNEL_VOLUME_FROM_PREF(client, CHANNEL_WEATHER, value)
+	for(var/channel in CHANNEL_WEATHER_VOID to CHANNEL_WEATHER)
+		SET_CHANNEL_VOLUME_FROM_PREF(client, channel, value)
 
 #undef SET_CHANNEL_VOLUME_FROM_PREF

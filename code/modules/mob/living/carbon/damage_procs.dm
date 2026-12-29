@@ -8,6 +8,7 @@
 	sharpness = NONE,
 	attack_direction = null,
 	attacking_item,
+	bodypart_health_floor = null,
 )
 	// Spread damage should always have def zone be null
 	if(spread_damage)
@@ -36,6 +37,7 @@
 	sharpness = NONE,
 	attack_direction = null,
 	attacking_item,
+	bodypart_health_floor = null,
 )
 
 	// depending on the species, it will run the corresponding apply_damage code there

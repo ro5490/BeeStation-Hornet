@@ -345,7 +345,7 @@ GLOBAL_LIST_INIT(department_radio_keys, list(
 
 		if(ismob(listening_movable))
 			var/mob/M = listening_movable
-			if(M.should_show_chat_message(src, message_language, FALSE, is_heard = TRUE))
+			if(!M.client?.fog_description(src) && M.should_show_chat_message(src, message_language, FALSE, is_heard = TRUE)) // Don't give away someone's position through runechat in thick fog.
 				// separate hearers into close (clear) and far (distorted) for runechat
 				if(is_speaker_whispering && !HAS_TRAIT(M, TRAIT_GOOD_HEARING))
 					var/dist = get_dist(source, M) - message_range
@@ -366,7 +366,7 @@ GLOBAL_LIST_INIT(department_radio_keys, list(
 	var/list/speech_bubble_recipients = list()
 	var/talk_icon_state = say_test(message_raw)
 	for(var/mob/M in listening)
-		if(M.client?.prefs && !M.client.prefs.read_player_preference(/datum/preference/toggle/enable_runechat))
+		if(M.client?.prefs && !M.client.fog_description(src) && !M.client.prefs.read_player_preference(/datum/preference/toggle/enable_runechat))
 			speech_bubble_recipients.Add(M.client)
 
 	var/image/say_popup = image('icons/mob/talk.dmi', src, "[bubble_type][talk_icon_state]", CALCULATE_MOB_OVERLAY_LAYER(TYPING_LAYER))

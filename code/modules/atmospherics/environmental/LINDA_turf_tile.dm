@@ -54,6 +54,14 @@
 	var/max_share = 0
 	#endif
 
+/turf/open/proc/get_planetary_mix() // Use the coldest active weather mix without changing the planet's usual atmos.
+	var/datum/gas_mixture/immutable/planetary/result = SSair.planetary[initial_gas_mix]
+	var/area/region = loc
+	if(!region.weather_zones)
+		return result
+	var/datum/weather_zone/zone = region.weather_zones["[z]"]
+	return zone?.mixes?[initial_gas_mix] || result
+
 /turf/open/Initialize(mapload)
 	if(!blocks_air)
 		air = create_gas_mixture()
@@ -329,7 +337,7 @@
 	/******************* GROUP HANDLING FINISH *********************************************************************/
 
 	if (planetary_atmos) //share our air with the "atmosphere" "above" the turf
-		var/datum/gas_mixture/planetary_mix = SSair.planetary[initial_gas_mix]
+		var/datum/gas_mixture/planetary_mix = get_planetary_mix()
 		// archive ourself again so we don't accidentally share more gas than we currently have
 		LINDA_CYCLE_ARCHIVE(src)
 		if(our_air.compare(planetary_mix, cmp_archive = TRUE))
@@ -487,7 +495,7 @@
 			// If we're planetary use THAT mix, and stop here
 			if(group_member.planetary_atmos)
 				imumutable_in_group = TRUE
-				var/datum/gas_mixture/planetary_mix = SSair.planetary[group_member.initial_gas_mix]
+				var/datum/gas_mixture/planetary_mix = group_member.get_planetary_mix()
 				shared_mix.copy_from(planetary_mix)
 				shared_cached_moles = shared_mix.moles // Cache update
 				break
@@ -508,7 +516,7 @@
 
 	for(var/turf/open/group_member as anything in turf_list)
 		if(group_member.planetary_atmos) //We do this as a hack to try and minimize unneeded excited group spread over planetary turfs
-			group_member.air.copy_from(SSair.planetary[group_member.initial_gas_mix]) //Comes with a cost of "slower" drains, but it's worth it
+			group_member.air.copy_from(group_member.get_planetary_mix()) // Putting the planet's air back slows down how quickly gas drains.
 		else
 			group_member.air.copy_from(shared_mix) //Otherwise just set the mix to a copy of our equalized mix
 		group_member.update_visuals()

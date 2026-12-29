@@ -9,7 +9,7 @@
 	start_length = 13 SECONDS
 	end_sound = 'sound/weather/ashstorm/outside/active_end.ogg'
 	volume = 80
-	sound_channel = CHANNEL_WEATHER
+	sound_channel = CHANNEL_WEATHER_ASH
 	volume_preference = /datum/preference/numeric/volume/sound_weather_volume
 
 /datum/looping_sound/active_inside_ashstorm
@@ -23,7 +23,7 @@
 	start_length = 13 SECONDS
 	end_sound = 'sound/weather/ashstorm/inside/active_end.ogg'
 	volume = 60
-	sound_channel = CHANNEL_WEATHER
+	sound_channel = CHANNEL_WEATHER_ASH
 	volume_preference = /datum/preference/numeric/volume/sound_weather_volume
 
 /datum/looping_sound/weak_outside_ashstorm
@@ -37,7 +37,7 @@
 	start_length = 14 SECONDS
 	end_sound = 'sound/weather/ashstorm/outside/weak_end.ogg'
 	volume = 50
-	sound_channel = CHANNEL_WEATHER
+	sound_channel = CHANNEL_WEATHER_ASH
 	volume_preference = /datum/preference/numeric/volume/sound_weather_volume
 
 /datum/looping_sound/weak_inside_ashstorm
@@ -51,7 +51,7 @@
 	start_length = 14 SECONDS
 	end_sound = 'sound/weather/ashstorm/inside/weak_end.ogg'
 	volume = 30
-	sound_channel = CHANNEL_WEATHER
+	sound_channel = CHANNEL_WEATHER_ASH
 	volume_preference = /datum/preference/numeric/volume/sound_weather_volume
 
 /datum/looping_sound/void_loop
@@ -74,7 +74,7 @@
 	mid_length = 2 SECONDS
 	volume = 100
 	extra_range = 30
-	sound_channel = CHANNEL_WEATHER
+	sound_channel = CHANNEL_WEATHER_RADIATION
 	volume_preference = /datum/preference/numeric/volume/sound_weather_volume
 
 /datum/looping_sound/rad_alert_outside
@@ -87,5 +87,5 @@
 	mid_length = 2 SECONDS
 	volume = 100
 	extra_range = 30
-	sound_channel = CHANNEL_WEATHER
+	sound_channel = CHANNEL_WEATHER_RADIATION
 	volume_preference = /datum/preference/numeric/volume/sound_weather_volume

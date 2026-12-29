@@ -184,6 +184,8 @@
 
 		if(max_distance) //If theres no max_distance we're not a 3D sound, so no falloff.
 			sound_to_use.volume -= CALCULATE_SOUND_VOLUME(vol, distance, max_distance, falloff_distance, falloff_exponent)
+			if(client.fog_limits && distance > 2) // Fog muffles distant sounds but leaves nearby ones alone.
+				sound_to_use.volume *= client.fog_sound_multiplier(distance, sound_to_use.file)
 
 		if(pressure_affected)
 			//Atmosphere affects sound

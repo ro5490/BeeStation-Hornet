@@ -27,6 +27,7 @@
 	sharpness = NONE,
 	attack_direction = null,
 	attacking_item,
+	bodypart_health_floor = null, // Lets damage stop at a specific health value.
 )
 	SHOULD_CALL_PARENT(TRUE)
 	var/damage_amount = damage
@@ -51,6 +52,7 @@
 					sharpness = sharpness,
 					attack_direction = attack_direction,
 					damage_source = attacking_item,
+					health_floor = bodypart_health_floor,
 				))
 					update_damage_overlays()
 				damage_dealt = actual_hit.get_damage() - delta // Unfortunately bodypart receive_damage doesn't return damage dealt so we do it manually
@@ -67,6 +69,7 @@
 					sharpness = sharpness,
 					attack_direction = attack_direction,
 					damage_source = attacking_item,
+					health_floor = bodypart_health_floor,
 				))
 					update_damage_overlays()
 				damage_dealt = actual_hit.get_damage() - delta // See above

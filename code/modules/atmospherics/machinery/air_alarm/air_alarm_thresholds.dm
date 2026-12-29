@@ -19,14 +19,14 @@
 	if(max2)
 		hazard_max = max2
 
-/datum/tlv/proc/check_value(val, ignore_minimum = FALSE)
+/datum/tlv/proc/check_value(val, ignore_minimum = FALSE, minimum_factor = 1) // Lets us ignore low temperatures while still checking for overheating.
 	if(hazard_max != TLV_VALUE_IGNORE && val >= hazard_max)
 		return AIR_ALARM_ALERT_HAZARD
 	if(!ignore_minimum && hazard_min != TLV_VALUE_IGNORE && val <= hazard_min)
 		return AIR_ALARM_ALERT_HAZARD
 	if(warning_max != TLV_VALUE_IGNORE && val >= warning_max)
 		return AIR_ALARM_ALERT_WARNING
-	if(!ignore_minimum && warning_min != TLV_VALUE_IGNORE && val <= warning_min)
+	if(!ignore_minimum && warning_min != TLV_VALUE_IGNORE && val * minimum_factor <= warning_min)
 		return AIR_ALARM_ALERT_WARNING
 
 	return AIR_ALARM_ALERT_NONE

@@ -196,6 +196,31 @@
 	icon_state = "classicponcho"
 	inhand_icon_state = null
 
+/obj/item/clothing/suit/hooded/acidproof_raincoat
+	name = "acid proof raincoat"
+	desc = "A bright yellow plastic raincoat with a fold-up hood. Keeps acid rain off your skin and gear."
+	icon = 'icons/obj/clothing/suits/wintercoat.dmi'
+	worn_icon = 'icons/mob/clothing/suits/wintercoat.dmi'
+	icon_state = "coatwhite"
+	inhand_icon_state = "coatwinter"
+	color = COLOR_GOLD
+	body_parts_covered = CHEST | GROIN | ARMS | LEGS
+	hoodtype = /obj/item/clothing/head/hooded/acidproof_raincoat
+	resistance_flags = ACID_PROOF
+	clothing_traits = list(TRAIT_ACIDSTORM_IMMUNE)
+
+/obj/item/clothing/head/hooded/acidproof_raincoat
+	name = "acid proof raincoat hood"
+	desc = "A fold-up hood made of acidproof yellow plastic."
+	icon = 'icons/obj/clothing/head/winterhood.dmi'
+	worn_icon = 'icons/mob/clothing/head/winterhood.dmi'
+	icon_state = "winterhood_white"
+	color = COLOR_GOLD
+	body_parts_covered = HEAD
+	flags_inv = HIDEEARS
+	hair_mask = /datum/hair_mask/winterhood
+	resistance_flags = ACID_PROOF
+
 /obj/item/clothing/suit/costume/poncho/green
 	name = "green poncho"
 	desc = "Your classic, non-racist poncho. This one is green."

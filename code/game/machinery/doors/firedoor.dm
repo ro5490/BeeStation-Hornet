@@ -244,11 +244,11 @@
 	if((environment.temperature >= FIRE_MINIMUM_TEMPERATURE_TO_EXIST) && !(obj_flags & EMAGGED))
 		return FIRELOCK_ALARM_TYPE_HOT
 	// But do the other checks, since otherwise it is just annoying
-	var/area/checked_area = checked_turf.loc
-	if(environment.temperature <= BODYTEMP_COLD_DAMAGE_LIMIT && !checked_area.is_snowing())
+	var/cold_floor = SSweather.cold_alarm_floor(checked_turf.z)
+	if(environment.temperature <= BODYTEMP_COLD_DAMAGE_LIMIT && !weather_suppresses_cold(environment.temperature, cold_floor)) // Stops snowstorms setting off every firelock on the station.
 		return FIRELOCK_ALARM_TYPE_COLD
 	var/pressure = environment.return_pressure()
-	if (pressure < ONE_ATMOSPHERE - 20)
+	if(pressure * weather_pressure_factor(checked_turf, environment.temperature, cold_floor) < ONE_ATMOSPHERE - 20)
 		return FIRELOCK_ALARM_TYPE_UNDER_PRESSURE
 	if (pressure > WARNING_HIGH_PRESSURE)
 		return FIRELOCK_ALARM_TYPE_OVER_PRESSURE
